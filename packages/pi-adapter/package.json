@@ -1,0 +1,22 @@
+{
+  "name": "@diff/pi-adapter",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@diff/cli": "*",
+    "@diff/core": "*"
+  },
+  "devDependencies": {
+    "@diff/typescript-config": "*",
+    "@types/node": "^22.15.3",
+    "typescript": "5.9.2"
+  }
+}
