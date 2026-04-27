@@ -1,6 +1,7 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "tui",
+  "globalEnv": ["DIFF_REVIEW_PAYLOAD_FILE"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
