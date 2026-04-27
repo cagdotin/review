@@ -1,4 +1,5 @@
 export { CORE_PACKAGE_NAME } from "./package-info.js";
+export { createGitReviewRepositoryLoader } from "./review-repository.js";
 export type {
   ReviewBootstrapPayload,
   ReviewLaunchRequest,
@@ -21,6 +22,7 @@ export type {
 export type {
   ReviewFileDescriptor,
   ReviewFileStatus,
+  ReviewFileVersion,
   ReviewScope,
   ReviewScopeKind,
   ReviewSession,

@@ -7,18 +7,33 @@ export interface ReviewScope {
   headRef?: string;
 }
 
-export type ReviewFileStatus = "added" | "modified" | "deleted" | "renamed";
+export type ReviewFileStatus =
+  | "added"
+  | "modified"
+  | "deleted"
+  | "renamed"
+  | "untracked";
+
+export interface ReviewFileVersion {
+  path: string;
+  content: string;
+  isBinary: boolean;
+}
 
 export interface ReviewFileDescriptor {
   path: string;
+  previousPath?: string;
   status: ReviewFileStatus;
   additions?: number;
   deletions?: number;
+  oldFile?: ReviewFileVersion;
+  newFile?: ReviewFileVersion;
 }
 
 export interface ReviewSession {
   id: string;
   cwd: string;
+  root: string;
   scope: ReviewScope;
   files: ReviewFileDescriptor[];
   createdAt: string;
