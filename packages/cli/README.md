@@ -1,15 +1,32 @@
 # @diff/cli
 
-Minimal CLI composition shell scaffolding for the diff project.
+Standalone local entrypoint for the diff review tool.
 
-## Intended role
+## What works today
 
-- Parse future command-line arguments.
-- Coordinate repository loading from `@diff/core`.
-- Launch the review UI runtime.
-- Return review output to the invoking host.
+- Loads the current repository from git via `@diff/core`
+- Supports `--cwd`, positional file filters, `--dry-run`, and `--help`
+- Opens a first real native Glimpse window that lists changed files
 
-## Current state
+## Commands
 
-The package only exposes a tiny placeholder entrypoint and shared helpers. It is
-deliberately framework-free and does not implement the review flow yet.
+From the repo root:
+
+```sh
+bun run --cwd packages/cli dry-run
+bun run --cwd packages/cli open
+```
+
+Direct invocation also works:
+
+```sh
+bun packages/cli/src/index.ts --dry-run
+bun packages/cli/src/index.ts
+```
+
+## Notes
+
+- The current window is intentionally simple. It proves the end-to-end local
+  loop before full diff rendering and host return flows are added.
+- Positional file arguments act as a file filter within the current repo.
+- `--cwd PATH` lets you point the CLI at another repository or subdirectory.

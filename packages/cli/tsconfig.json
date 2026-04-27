@@ -4,7 +4,8 @@
     "baseUrl": ".",
     "outDir": "dist",
     "paths": {
-      "@diff/core": ["../core/src/index.ts"]
+      "@diff/core": ["../core/src/index.ts"],
+      "@diff/ui": ["../ui/src/index.ts"]
     },
     "strictNullChecks": true
   },

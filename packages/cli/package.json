@@ -4,17 +4,23 @@
   "type": "module",
   "private": true,
   "bin": {
-    "diff-review": "./dist/index.js"
+    "diff-review": "./dist/cli/src/index.js"
   },
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "check-types": "tsc --noEmit"
+    "browser": "bun src/debug-browser.ts",
+    "check-types": "tsc --noEmit",
+    "dry-run": "bun src/index.ts --dry-run",
+    "open": "bun src/index.ts",
+    "dev": "bun run --cwd ../ui build && (bun run --cwd ../ui dev &) && bun src/index.ts --watch"
   },
   "dependencies": {
-    "@diff/core": "*"
+    "@diff/core": "*",
+    "@diff/ui": "*",
+"glimpseui": "^0.8.0"
   },
   "devDependencies": {
     "@diff/typescript-config": "*",
