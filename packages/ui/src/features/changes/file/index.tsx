@@ -1,7 +1,8 @@
 import { memo, useCallback } from "react";
 import type { ReviewFileDescriptor } from "@diff/core";
 
-import { useDiffStore } from "@/store/diff-store";
+import { useDiffAnnotationsForFile } from "../annotations/provider";
+import { useChangesStore } from "../state/store";
 
 import { BinaryFileView } from "./binary-view";
 import { FileDiffView } from "./diff-view";
@@ -11,15 +12,16 @@ interface Props {
 }
 
 export const ChangedFile = memo(function ChangedFile({ file }: Props) {
-  const collapsed = useDiffStore((state) =>
+  const collapsed = useChangesStore((state) =>
     Boolean(state.collapsedByPath[file.path]),
   );
-  const viewed = useDiffStore((state) =>
+  const viewed = useChangesStore((state) =>
     Boolean(state.viewedByPath[file.path]),
   );
-  const diffStyle = useDiffStore((state) => state.diffStyle);
-  const setCollapsed = useDiffStore((state) => state.setCollapsed);
-  const setViewed = useDiffStore((state) => state.setViewed);
+  const diffStyle = useChangesStore((state) => state.diffStyle);
+  const setCollapsed = useChangesStore((state) => state.setCollapsed);
+  const setViewed = useChangesStore((state) => state.setViewed);
+  const diffAnnotations = useDiffAnnotationsForFile(file.path);
   const binary = Boolean(file.isBinary);
 
   const toggleCollapsed = useCallback(() => {
@@ -42,6 +44,7 @@ export const ChangedFile = memo(function ChangedFile({ file }: Props) {
       viewed={viewed}
       onToggleCollapsed={toggleCollapsed}
       onToggleViewed={toggleViewed}
+      diffAnnotations={diffAnnotations}
     />
   );
 });

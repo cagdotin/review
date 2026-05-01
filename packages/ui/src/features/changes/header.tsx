@@ -2,7 +2,7 @@ import { memo, useMemo } from "react";
 import type { ReviewFileDescriptor, ReviewScope } from "@diff/core";
 import { ChevronsUpDown, Columns2, Rows2 } from "lucide-react";
 
-import { useDiffStore } from "@/store/diff-store";
+import { useChangesStore } from "./state/store";
 import { cn } from "@/lib/utils";
 
 import { Badge } from "../../components/ui/badge";
@@ -43,9 +43,9 @@ export const ChangesHeader = memo(function ChangesHeader({
   scope,
   allCollapsed,
 }: Props) {
-  const diffStyle = useDiffStore((state) => state.diffStyle);
-  const setDiffStyle = useDiffStore((state) => state.setDiffStyle);
-  const setCollapsedForPaths = useDiffStore(
+  const diffStyle = useChangesStore((state) => state.diffStyle);
+  const setDiffStyle = useChangesStore((state) => state.setDiffStyle);
+  const setCollapsedForPaths = useChangesStore(
     (state) => state.setCollapsedForPaths,
   );
   const split = diffStyle === "split";

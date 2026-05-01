@@ -1,16 +1,11 @@
-import {
-  createContext,
-  createElement,
-  useContext,
-  useRef,
-  type ReactNode,
-} from "react";
 import type { BaseDiffOptions } from "@pierre/diffs";
-import { createStore, useStore } from "zustand";
+import { createStore } from "zustand";
+
+import { createScopedStore } from "@/shared/state/create-scoped-store";
 
 export type DiffStyle = NonNullable<BaseDiffOptions["diffStyle"]>;
 
-export type DiffStore = {
+export type ChangesStore = {
   collapsedByPath: Record<string, boolean>;
   viewedByPath: Record<string, boolean>;
   diffStyle: DiffStyle;
@@ -20,8 +15,8 @@ export type DiffStore = {
   setDiffStyle: (style: DiffStyle) => void;
 };
 
-export const createDiffStore = () =>
-  createStore<DiffStore>((set) => ({
+export const createChangesStore = () =>
+  createStore<ChangesStore>((set) => ({
     collapsedByPath: {},
     viewedByPath: {},
     diffStyle: "split",
@@ -60,40 +55,12 @@ export const createDiffStore = () =>
     setDiffStyle: (diffStyle) => set(() => ({ diffStyle })),
   }));
 
-export type DiffStoreApi = ReturnType<typeof createDiffStore>;
+export type ChangesStoreApi = ReturnType<typeof createChangesStore>;
 
-const DiffStoreContext = createContext<DiffStoreApi | null>(null);
-const identity = (state: DiffStore) => state;
+const scopedChangesStore = createScopedStore<ChangesStore, object>({
+  name: "Changes",
+  createStore: createChangesStore,
+});
 
-interface DiffStoreProviderProps {
-  children: ReactNode;
-}
-
-export function DiffStoreProvider({ children }: DiffStoreProviderProps) {
-  const storeRef = useRef<DiffStoreApi | null>(null);
-
-  if (storeRef.current == null) {
-    storeRef.current = createDiffStore();
-  }
-
-  return createElement(
-    DiffStoreContext.Provider,
-    { value: storeRef.current },
-    children,
-  );
-}
-
-export function useDiffStore(): DiffStore;
-export function useDiffStore<T>(selector: (state: DiffStore) => T): T;
-export function useDiffStore<T>(selector?: (state: DiffStore) => T) {
-  const store = useContext(DiffStoreContext);
-
-  if (store == null) {
-    throw new Error("useDiffStore must be used inside DiffStoreProvider");
-  }
-
-  return useStore(
-    store,
-    (selector ?? identity) as (state: DiffStore) => T | DiffStore,
-  );
-}
+export const ChangesStoreProvider = scopedChangesStore.StoreProvider;
+export const useChangesStore = scopedChangesStore.useStore;
