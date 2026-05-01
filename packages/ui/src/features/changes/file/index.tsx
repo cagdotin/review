@@ -1,3 +1,4 @@
+import { memo, useCallback } from "react";
 import type { ReviewFileDescriptor } from "@diff/core";
 
 import { useDiffStore } from "@/store/diff-store";
@@ -9,7 +10,7 @@ interface Props {
   file: ReviewFileDescriptor;
 }
 
-export const ChangedFile = ({ file }: Props) => {
+export const ChangedFile = memo(function ChangedFile({ file }: Props) {
   const collapsed = useDiffStore((state) =>
     Boolean(state.collapsedByPath[file.path]),
   );
@@ -21,6 +22,14 @@ export const ChangedFile = ({ file }: Props) => {
   const setViewed = useDiffStore((state) => state.setViewed);
   const binary = Boolean(file.isBinary);
 
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed(file.path, !collapsed);
+  }, [collapsed, file.path, setCollapsed]);
+
+  const toggleViewed = useCallback(() => {
+    setViewed(file.path, !viewed);
+  }, [file.path, setViewed, viewed]);
+
   if (binary) {
     return <BinaryFileView file={file} />;
   }
@@ -31,8 +40,8 @@ export const ChangedFile = ({ file }: Props) => {
       collapsed={collapsed}
       diffStyle={diffStyle}
       viewed={viewed}
-      onToggleCollapsed={() => setCollapsed(file.path, !collapsed)}
-      onToggleViewed={() => setViewed(file.path, !viewed)}
+      onToggleCollapsed={toggleCollapsed}
+      onToggleViewed={toggleViewed}
     />
   );
-};
+});

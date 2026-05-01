@@ -1,3 +1,4 @@
+import { memo, useMemo, type CSSProperties } from "react";
 import type { ReviewFileDescriptor, ReviewScope } from "@diff/core";
 
 import { useDiffStore } from "@/store/diff-store";
@@ -10,9 +11,17 @@ interface Props {
   scope: ReviewScope;
 }
 
-export const Changes = ({ files, scope }: Props) => {
+const FILE_RENDERING_STYLE = {
+  contentVisibility: "auto",
+  containIntrinsicSize: "720px",
+} satisfies CSSProperties;
+
+export const Changes = memo(function Changes({ files, scope }: Props) {
   const collapsedByPath = useDiffStore((state) => state.collapsedByPath);
-  const collapsibleFiles = files.filter((file) => !file.isBinary);
+  const collapsibleFiles = useMemo(
+    () => files.filter((file) => !file.isBinary),
+    [files],
+  );
   const allCollapsed =
     collapsibleFiles.length > 0 &&
     collapsibleFiles.every((file) => Boolean(collapsedByPath[file.path]));
@@ -36,9 +45,11 @@ export const Changes = ({ files, scope }: Props) => {
         )}
 
         {files.map((file) => (
-          <ChangedFile key={file.path} file={file} />
+          <div key={file.path} style={FILE_RENDERING_STYLE}>
+            <ChangedFile file={file} />
+          </div>
         ))}
       </div>
     </div>
   );
-};
+});

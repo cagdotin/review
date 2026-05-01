@@ -1,11 +1,11 @@
 import type { Comment } from "@diff/core";
 import { Copy } from "lucide-react";
-import { useMemo } from "react";
+import { memo, useCallback, useMemo } from "react";
 
-import { formatCommentsForClipboard } from "./state/utils";
-import { useCommentStore } from "./state/store";
 import { Button } from "../../components/ui/button";
 import { CommentCard } from "./comment-card";
+import { useCommentStore } from "./state/store";
+import { formatCommentsForClipboard } from "./state/utils";
 
 function sortComments(comments: Comment[]): Comment[] {
   return [...comments].sort((left, right) => {
@@ -21,19 +21,19 @@ function sortComments(comments: Comment[]): Comment[] {
   });
 }
 
-export function CommentsPanel() {
+export const CommentsPanel = memo(function CommentsPanel() {
   const comments = useCommentStore((state) => state.comments);
   const deleteComment = useCommentStore((state) => state.deleteComment);
 
   const sortedComments = useMemo(() => sortComments(comments), [comments]);
 
-  const copyComments = async () => {
+  const copyComments = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(formatCommentsForClipboard(comments));
     } catch {
       console.log("error copying comments");
     }
-  };
+  }, [comments]);
 
   return (
     <div className="flex h-full flex-col border-l bg-background">
@@ -74,4 +74,4 @@ export function CommentsPanel() {
       </div>
     </div>
   );
-}
+});

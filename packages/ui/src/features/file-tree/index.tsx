@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { memo, useCallback, useMemo, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import type { ReviewFileDescriptor } from "@diff/core";
 import { Check } from "lucide-react";
@@ -14,7 +14,7 @@ interface Props {
   files: ReviewFileDescriptor[];
 }
 
-export const FileTree = ({ files }: Props) => {
+export const FileTree = memo(function FileTree({ files }: Props) {
   const commentCounts = useCommentCounts();
   const viewedByPath = useDiffStore((state) => state.viewedByPath);
   const selectedPath = useLayoutStore((state) => state.selectedPath);
@@ -26,48 +26,51 @@ export const FileTree = ({ files }: Props) => {
     [files, selectedPath],
   );
 
-  const focusPath = (path: string) => {
-    const item = itemRefs.current[path];
+  const focusPath = useCallback(
+    (path: string) => {
+      const item = itemRefs.current[path];
 
-    if (!item) {
-      return;
-    }
+      if (!item) {
+        return;
+      }
 
-    item.focus();
-    setSelectedPath(path);
-  };
+      item.focus();
+      setSelectedPath(path);
+    },
+    [setSelectedPath],
+  );
 
-  const handleKeyDown = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    index: number,
-  ) => {
-    if (files.length === 0) {
-      return;
-    }
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+      if (files.length === 0) {
+        return;
+      }
 
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      focusPath(files[Math.min(index + 1, files.length - 1)]!.path);
-      return;
-    }
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        focusPath(files[Math.min(index + 1, files.length - 1)]!.path);
+        return;
+      }
 
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      focusPath(files[Math.max(index - 1, 0)]!.path);
-      return;
-    }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        focusPath(files[Math.max(index - 1, 0)]!.path);
+        return;
+      }
 
-    if (event.key === "Home") {
-      event.preventDefault();
-      focusPath(files[0]!.path);
-      return;
-    }
+      if (event.key === "Home") {
+        event.preventDefault();
+        focusPath(files[0]!.path);
+        return;
+      }
 
-    if (event.key === "End") {
-      event.preventDefault();
-      focusPath(files[files.length - 1]!.path);
-    }
-  };
+      if (event.key === "End") {
+        event.preventDefault();
+        focusPath(files[files.length - 1]!.path);
+      }
+    },
+    [files, focusPath],
+  );
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -126,4 +129,4 @@ export const FileTree = ({ files }: Props) => {
       </div>
     </div>
   );
-};
+});

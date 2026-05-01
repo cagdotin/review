@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import type { ReviewFileDescriptor, ReviewScope } from "@diff/core";
 import { ChevronsUpDown, Columns2, Rows2 } from "lucide-react";
 
@@ -37,16 +38,22 @@ interface Props {
   allCollapsed: boolean;
 }
 
-export const ChangesHeader = ({ files, scope, allCollapsed }: Props) => {
+export const ChangesHeader = memo(function ChangesHeader({
+  files,
+  scope,
+  allCollapsed,
+}: Props) {
   const diffStyle = useDiffStore((state) => state.diffStyle);
   const setDiffStyle = useDiffStore((state) => state.setDiffStyle);
   const setCollapsedForPaths = useDiffStore(
     (state) => state.setCollapsedForPaths,
   );
   const split = diffStyle === "split";
-  const collapsiblePaths = files
-    .filter((file) => !file.isBinary)
-    .map((file) => file.path);
+  const collapsiblePaths = useMemo(
+    () => files.filter((file) => !file.isBinary).map((file) => file.path),
+    [files],
+  );
+  const statusSummary = useMemo(() => summarizeStatuses(files), [files]);
 
   return (
     <div className="flex items-center justify-between border-b p-1">
@@ -84,7 +91,7 @@ export const ChangesHeader = ({ files, scope, allCollapsed }: Props) => {
       </div>
 
       <div className="flex items-center gap-1">
-        {summarizeStatuses(files).map(([status, count]) => (
+        {statusSummary.map(([status, count]) => (
           <Badge
             key={status}
             variant="outline"
@@ -98,4 +105,4 @@ export const ChangesHeader = ({ files, scope, allCollapsed }: Props) => {
       </div>
     </div>
   );
-};
+});
