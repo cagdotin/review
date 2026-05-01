@@ -1,10 +1,28 @@
 import { memo, useMemo, type CSSProperties } from "react";
 import type { ReviewFileDescriptor, ReviewScope } from "@diff/core";
 
-import { useDiffStore } from "@/store/diff-store";
+import { useCommentDiffAnnotations } from "@/features/comments";
 
+import { ChangesAnnotationsProvider } from "./annotations/provider";
 import { ChangedFile } from "./file";
 import { ChangesHeader } from "./header";
+import { useChangesStore } from "./state/store";
+
+export {
+  ChangesAnnotationsProvider,
+  useDiffAnnotationsForFile,
+} from "./annotations/provider";
+export {
+  createDiffAnnotationAdapter,
+  useEmptyDiffAnnotations,
+} from "./annotations/types";
+export type {
+  AnyDiffAnnotationAdapter,
+  DiffAnnotationAdapter,
+  UseDiffAnnotations,
+} from "./annotations/types";
+export { ChangesStoreProvider, useChangesStore } from "./state/store";
+export { useViewedByPath, useViewedForPath } from "./state/selectors";
 
 interface Props {
   files: ReviewFileDescriptor[];
@@ -16,8 +34,16 @@ const FILE_RENDERING_STYLE = {
   containIntrinsicSize: "720px",
 } satisfies CSSProperties;
 
-export const Changes = memo(function Changes({ files, scope }: Props) {
-  const collapsedByPath = useDiffStore((state) => state.collapsedByPath);
+export const Changes = memo(function Changes(props: Props) {
+  return (
+    <ChangesAnnotationsProvider useDiffAnnotations={useCommentDiffAnnotations}>
+      <ChangesView {...props} />
+    </ChangesAnnotationsProvider>
+  );
+});
+
+const ChangesView = memo(function ChangesView({ files, scope }: Props) {
+  const collapsedByPath = useChangesStore((state) => state.collapsedByPath);
   const collapsibleFiles = useMemo(
     () => files.filter((file) => !file.isBinary),
     [files],

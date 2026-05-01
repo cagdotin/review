@@ -1,19 +1,11 @@
 import { memo, useCallback, useMemo } from "react";
 import { useTheme } from "@/components/theme-provider";
 import type { ReviewFileDescriptor } from "@diff/core";
-import type { DiffLineAnnotation, SelectedLineRange } from "@pierre/diffs";
 import { FileDiff, Virtualizer } from "@pierre/diffs/react";
 
 import { CollapseButton } from "@/components/collapse-button";
-import { CommentAnnotation } from "@/features/comments/annotation";
-import {
-  useCommentsForFile,
-  useSelectionForFile,
-} from "@/features/comments/state/selectors";
-import { useCommentStore } from "@/features/comments/state/store";
-import type { CommentAnnotationMetadata } from "@/features/comments/state/types";
-import { getAnnotationsForFile } from "@/features/comments/state/utils";
 
+import type { AnyDiffAnnotationAdapter } from "../annotations/types";
 import { ToggleViewedButton } from "./toggle-viewed-button";
 
 const DIFF_OPTIONS = {
@@ -46,6 +38,7 @@ interface Props {
   collapsed: boolean;
   diffStyle: "split" | "unified";
   viewed: boolean;
+  diffAnnotations: AnyDiffAnnotationAdapter;
   onToggleCollapsed(): void;
   onToggleViewed(): void;
 }
@@ -55,35 +48,11 @@ export const FileDiffView = memo(function FileDiffView({
   collapsed,
   diffStyle,
   viewed,
+  diffAnnotations,
   onToggleCollapsed,
   onToggleViewed,
 }: Props) {
   const { resolvedTheme } = useTheme();
-  const comments = useCommentsForFile(file.path);
-  const selectedLines = useSelectionForFile(file.path);
-  const setSelection = useCommentStore((state) => state.setSelection);
-
-  const lineAnnotations = useMemo(
-    () =>
-      getAnnotationsForFile(
-        file.path,
-        comments,
-        selectedLines ? { path: file.path, range: selectedLines } : null,
-      ),
-    [comments, file.path, selectedLines],
-  );
-
-  const handleLineSelected = useCallback(
-    (range: SelectedLineRange | null) => {
-      if (!range) {
-        setSelection(null);
-        return;
-      }
-
-      setSelection({ path: file.path, range });
-    },
-    [file.path, setSelection],
-  );
 
   const options = useMemo(
     () => ({
@@ -93,16 +62,14 @@ export const FileDiffView = memo(function FileDiffView({
       themeType: resolvedTheme,
       unsafeCSS: HEADER_CSS,
       enableLineSelection: true,
-      onLineSelected: handleLineSelected,
+      onLineSelected: diffAnnotations.onLineSelected,
     }),
-    [collapsed, diffStyle, handleLineSelected, resolvedTheme],
-  );
-
-  const renderAnnotation = useCallback(
-    (annotation: DiffLineAnnotation<CommentAnnotationMetadata>) => (
-      <CommentAnnotation annotation={annotation.metadata} />
-    ),
-    [],
+    [
+      collapsed,
+      diffAnnotations.onLineSelected,
+      diffStyle,
+      resolvedTheme,
+    ],
   );
 
   const renderHeaderPrefix = useCallback(
@@ -128,14 +95,14 @@ export const FileDiffView = memo(function FileDiffView({
 
   return (
     <Virtualizer>
-      <FileDiff<CommentAnnotationMetadata>
+      <FileDiff<unknown>
         fileDiff={fileDiff}
         className="font-mono"
         style={DIFF_STYLE}
-        lineAnnotations={lineAnnotations}
+        lineAnnotations={diffAnnotations.lineAnnotations}
         options={options}
-        selectedLines={selectedLines}
-        renderAnnotation={renderAnnotation}
+        selectedLines={diffAnnotations.selectedLines}
+        renderAnnotation={diffAnnotations.renderAnnotation}
         renderHeaderPrefix={renderHeaderPrefix}
         renderHeaderMetadata={renderHeaderMetadata}
       />
