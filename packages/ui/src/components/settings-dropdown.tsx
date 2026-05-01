@@ -1,4 +1,4 @@
-import { Moon, SlidersHorizontal, Sun } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -12,20 +12,19 @@ import {
 import { useTheme } from "./theme-provider";
 
 export function SettingsDropdown() {
-  const { resolvedTheme, setTheme, theme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" size="xs">
+          <Button variant="ghost" size="xs" aria-label="Open settings">
             <SlidersHorizontal className="size-3.5" />
           </Button>
         }
       />
-      <DropdownMenuContent className="w-56" align="start">
+      <DropdownMenuContent className="w-56 z-50" align="start">
         <DropdownMenuGroup>
-          <DropdownMenuItem>GitHub</DropdownMenuItem>
           <DropdownMenuItem>Support</DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

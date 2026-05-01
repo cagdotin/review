@@ -41,13 +41,31 @@ function getStoredTheme(storageKey: string) {
     return null;
   }
 
-  const value = window.localStorage.getItem(storageKey);
+  try {
+    // Glimpse loads the review HTML as an inline WKWebView document, which can
+    // expose localStorage but still reject access with a SecurityError.
+    const value = window.localStorage.getItem(storageKey);
 
-  if (value === "light" || value === "dark" || value === "system") {
-    return value;
+    if (value === "light" || value === "dark" || value === "system") {
+      return value;
+    }
+  } catch {
+    return null;
   }
 
   return null;
+}
+
+function storeTheme(storageKey: string, theme: Theme) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    window.localStorage.setItem(storageKey, theme);
+  } catch {
+    // Keep the UI usable when persistence is unavailable in embedded webviews.
+  }
 }
 
 function resolveTheme(theme: Theme): ResolvedTheme {
@@ -100,7 +118,7 @@ export function ThemeProvider({
       theme,
       resolvedTheme,
       setTheme: (nextTheme) => {
-        window.localStorage.setItem(storageKey, nextTheme);
+        storeTheme(storageKey, nextTheme);
         setThemeState(nextTheme);
       },
     }),
