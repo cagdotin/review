@@ -9,30 +9,17 @@ import { createStore, useStore } from "zustand";
 
 export type LayoutStore = {
   selectedPath: string | null;
-  fileTreeOpen: boolean;
-  commentsPanelOpen: boolean;
   setSelectedPath: (path: string | null) => void;
-  setFileTreeOpen: (open: boolean) => void;
-  setCommentsPanelOpen: (open: boolean) => void;
 };
 
 type LayoutStoreOptions = {
   selectedPath?: string | null;
-  fileTreeOpen?: boolean;
-  commentsPanelOpen?: boolean;
 };
 
-export const createLayoutStore = (
-  options: LayoutStoreOptions = {},
-) =>
+export const createLayoutStore = (options: LayoutStoreOptions = {}) =>
   createStore<LayoutStore>((set) => ({
     selectedPath: options.selectedPath ?? null,
-    fileTreeOpen: options.fileTreeOpen ?? false,
-    commentsPanelOpen: options.commentsPanelOpen ?? false,
     setSelectedPath: (selectedPath) => set(() => ({ selectedPath })),
-    setFileTreeOpen: (fileTreeOpen) => set(() => ({ fileTreeOpen })),
-    setCommentsPanelOpen: (commentsPanelOpen) =>
-      set(() => ({ commentsPanelOpen })),
   }));
 
 export type LayoutStoreApi = ReturnType<typeof createLayoutStore>;
@@ -43,23 +30,17 @@ const identity = (state: LayoutStore) => state;
 interface LayoutStoreProviderProps {
   children: ReactNode;
   defaultSelectedPath?: string | null;
-  defaultFileTreeOpen?: boolean;
-  defaultCommentsPanelOpen?: boolean;
 }
 
 export function LayoutStoreProvider({
   children,
   defaultSelectedPath,
-  defaultFileTreeOpen,
-  defaultCommentsPanelOpen,
 }: LayoutStoreProviderProps) {
   const storeRef = useRef<LayoutStoreApi | null>(null);
 
   if (storeRef.current == null) {
     storeRef.current = createLayoutStore({
       selectedPath: defaultSelectedPath,
-      fileTreeOpen: defaultFileTreeOpen,
-      commentsPanelOpen: defaultCommentsPanelOpen,
     });
   }
 
