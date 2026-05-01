@@ -2,11 +2,17 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 
+import type { FileContents, FileDiffMetadata } from "@pierre/diffs";
+
 import type { ReviewLaunchRequest } from "./contracts.js";
+import {
+  parseReviewFileDiff,
+  summarizeReviewFileDiff,
+  type ReviewFileVersions,
+} from "./review-file-diff.js";
 import type {
   ReviewFileDescriptor,
   ReviewFileStatus,
-  ReviewFileVersion,
   ReviewSession,
 } from "./review-session.js";
 
@@ -39,8 +45,8 @@ interface StatusEntry {
   status: ReviewFileStatus;
 }
 
-const BINARY_FILE_PLACEHOLDER =
-  "Binary file preview is not available in the review window yet.";
+const BINARY_PATCH_PLACEHOLDER =
+  "Binary file diff is not available in the review window yet.";
 
 export function createGitReviewRepositoryLoader(): ReviewRepositoryLoader {
   return {
@@ -81,17 +87,18 @@ async function loadSession(
     throw new Error(`No git repository found for ${request.cwd}.`);
   }
 
+  const sessionId = createSessionId(snapshot.root);
   const statusEntries = await loadTrackedChanges(
     snapshot.root,
     request.filePaths,
     request.includeUntracked ?? true,
   );
   const files = await Promise.all(
-    statusEntries.map((entry) => hydrateStatusEntry(snapshot, entry)),
+    statusEntries.map((entry) => hydrateStatusEntry(snapshot, entry, sessionId)),
   );
 
   return {
-    id: createSessionId(snapshot.root),
+    id: sessionId,
     cwd: request.cwd,
     root: snapshot.root,
     scope: {
@@ -105,10 +112,9 @@ async function loadSession(
 }
 
 async function loadFile(path: string): Promise<RepositoryFileContent> {
-  const contents = await readWorkingTreeVersion(path);
   return {
     path,
-    content: contents.content,
+    content: await readFile(path, "utf8"),
   };
 }
 
@@ -141,72 +147,179 @@ async function loadTrackedChanges(
 async function hydrateStatusEntry(
   snapshot: RepositorySnapshot,
   entry: StatusEntry,
+  sessionId: string,
 ): Promise<ReviewFileDescriptor> {
-  const oldPath = entry.previousPath ?? entry.path;
-  const oldFile = await loadOldVersion(snapshot, entry.status, oldPath);
-  const newFile = await loadNewVersion(snapshot.root, entry.status, entry.path);
+  const patch = await loadPatchDescriptor(snapshot, entry, sessionId);
 
   return {
     path: entry.path,
     previousPath: entry.previousPath,
     status: entry.status,
-    oldFile,
-    newFile,
+    ...patch,
   };
 }
 
-async function loadOldVersion(
+async function loadPatchDescriptor(
   snapshot: RepositorySnapshot,
-  status: ReviewFileStatus,
-  path: string,
-): Promise<ReviewFileVersion | undefined> {
-  if (status === "added" || status === "untracked" || !snapshot.hasHeadCommit) {
-    return undefined;
+  entry: StatusEntry,
+  sessionId: string,
+): Promise<
+  Pick<
+    ReviewFileDescriptor,
+    "additions" | "binaryMessage" | "fileDiff" | "isBinary" | "deletions" | "patch"
+  >
+> {
+  const patch = await loadPatch(snapshot, entry);
+  const normalizedPatch = patch || undefined;
+  const isBinary = patchLooksBinary(patch);
+
+  if (isBinary) {
+    return {
+      patch: normalizedPatch,
+      isBinary: true,
+      binaryMessage: BINARY_PATCH_PLACEHOLDER,
+    };
   }
 
-  return await readHeadVersion(snapshot.root, path);
-}
-
-async function loadNewVersion(
-  root: string,
-  status: ReviewFileStatus,
-  path: string,
-): Promise<ReviewFileVersion | undefined> {
-  if (status === "deleted") {
-    return undefined;
-  }
-
-  return await readWorkingTreeVersion(resolve(root, path), path);
-}
-
-async function readHeadVersion(
-  root: string,
-  path: string,
-): Promise<ReviewFileVersion | undefined> {
-  const buffer = await runGitBuffer(root, ["show", `HEAD:${path}`], true);
-  if (buffer.length === 0) {
-    return undefined;
-  }
-
-  return createFileVersion(path, buffer);
-}
-
-async function readWorkingTreeVersion(
-  absolutePath: string,
-  path = absolutePath,
-): Promise<ReviewFileVersion> {
-  const buffer = await readFile(absolutePath);
-  return createFileVersion(path, buffer);
-}
-
-function createFileVersion(path: string, buffer: Buffer): ReviewFileVersion {
-  const isBinary = looksBinary(buffer);
+  const fileDiff = await loadParsedFileDiff(snapshot, entry, patch, sessionId);
+  const { additions, deletions } = summarizeReviewFileDiff(fileDiff);
 
   return {
-    path: normalizePath(path),
-    content: isBinary ? BINARY_FILE_PLACEHOLDER : buffer.toString("utf8"),
-    isBinary,
+    patch: normalizedPatch,
+    fileDiff,
+    additions,
+    deletions,
   };
+}
+
+async function loadParsedFileDiff(
+  snapshot: RepositorySnapshot,
+  entry: StatusEntry,
+  patch: string,
+  sessionId: string,
+): Promise<FileDiffMetadata> {
+  const { oldFile, newFile } = await loadFileVersions(snapshot, entry, sessionId);
+
+  return parseReviewFileDiff({
+    path: entry.path,
+    patch,
+    oldFile,
+    newFile,
+    cacheKey: createFileDiffCacheKey(sessionId, entry),
+  });
+}
+
+async function loadFileVersions(
+  snapshot: RepositorySnapshot,
+  entry: StatusEntry,
+  sessionId: string,
+): Promise<ReviewFileVersions> {
+  const previousPath = entry.previousPath ?? entry.path;
+  const [oldContents, newContents] = await Promise.all([
+    shouldLoadHeadVersion(entry.status)
+      ? loadHeadFileContent(snapshot.root, previousPath)
+      : Promise.resolve(""),
+    shouldLoadWorkingTreeVersion(entry.status)
+      ? loadWorkingTreeFileContent(snapshot.root, entry.path)
+      : Promise.resolve(""),
+  ]);
+
+  return {
+    oldFile: createFileContents(previousPath, oldContents, sessionId, "old"),
+    newFile: createFileContents(entry.path, newContents, sessionId, "new"),
+  };
+}
+
+function shouldLoadHeadVersion(status: ReviewFileStatus): boolean {
+  return status !== "added" && status !== "untracked";
+}
+
+function shouldLoadWorkingTreeVersion(status: ReviewFileStatus): boolean {
+  return status !== "deleted";
+}
+
+async function loadHeadFileContent(root: string, path: string): Promise<string> {
+  return await runGitStdout(root, ["show", `HEAD:${path}`]);
+}
+
+async function loadWorkingTreeFileContent(
+  root: string,
+  path: string,
+): Promise<string> {
+  return await readFile(resolve(root, path), "utf8");
+}
+
+function createFileContents(
+  path: string,
+  contents: string,
+  sessionId: string,
+  side: "new" | "old",
+): FileContents {
+  return {
+    name: path,
+    contents,
+    cacheKey: `${sessionId}:${side}:${path}`,
+  };
+}
+
+function createFileDiffCacheKey(sessionId: string, entry: StatusEntry): string {
+  if (entry.previousPath != null) {
+    return `${sessionId}:${entry.previousPath}->${entry.path}`;
+  }
+
+  return `${sessionId}:${entry.path}`;
+}
+
+async function loadPatch(
+  snapshot: RepositorySnapshot,
+  entry: StatusEntry,
+): Promise<string> {
+  if (!snapshot.hasHeadCommit || entry.status === "untracked") {
+    if (entry.status === "deleted") {
+      return "";
+    }
+
+    return await loadUntrackedPatch(snapshot.root, entry.path);
+  }
+
+  const diffPaths =
+    entry.status === "renamed" && entry.previousPath != null
+      ? [entry.previousPath, entry.path]
+      : [entry.path];
+
+  return await runGitStdoutAllowExitCodes(snapshot.root, [
+    "diff",
+    "--no-ext-diff",
+    "HEAD",
+    "--find-renames",
+    "--binary",
+    "--",
+    ...diffPaths,
+  ]);
+}
+
+async function loadUntrackedPatch(
+  root: string,
+  path: string,
+): Promise<string> {
+  return await runGitStdoutAllowExitCodes(root, [
+    "diff",
+    "--no-ext-diff",
+    "--no-index",
+    "--binary",
+    "--",
+    "/dev/null",
+    path,
+  ]);
+}
+
+function patchLooksBinary(patch: string): boolean {
+  return (
+    patch.includes("\nGIT binary patch\n") ||
+    patch.includes("\nBinary files ") ||
+    patch.startsWith("GIT binary patch") ||
+    patch.startsWith("Binary files ")
+  );
 }
 
 function normalizeRequestedPaths(
@@ -260,17 +373,6 @@ function toReviewFileStatus(statusCode: string): ReviewFileStatus {
   return "modified";
 }
 
-function looksBinary(buffer: Buffer): boolean {
-  const sampleSize = Math.min(buffer.length, 8000);
-  for (let index = 0; index < sampleSize; index += 1) {
-    if (buffer[index] === 0) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
 function normalizePath(path: string): string {
   return path.replaceAll("\\", "/");
 }
@@ -284,57 +386,95 @@ async function runGitText(
   args: string[],
   allowFailure = false,
 ): Promise<string> {
+  const result = await runGit(cwd, args);
+
+  if (result.code !== 0) {
+    if (allowFailure) {
+      return "";
+    }
+
+    throw new Error(result.stderr || result.stdout || `git ${args.join(" ")}`);
+  }
+
+  return result.stdout;
+}
+
+async function runGitStdoutAllowExitCodes(
+  cwd: string,
+  args: string[],
+  allowedExitCodes: number[] = [0, 1],
+): Promise<string> {
+  const result = await runGitRaw(cwd, args);
+
+  if (!allowedExitCodes.includes(result.code)) {
+    throw new Error(
+      result.stderr.trim() || result.stdout.trim() || `git ${args.join(" ")}`,
+    );
+  }
+
+  return result.stdout;
+}
+
+async function runGitStdout(cwd: string, args: string[]): Promise<string> {
+  const result = await runGitRaw(cwd, args);
+
+  if (result.code !== 0) {
+    throw new Error(
+      result.stderr.trim() || result.stdout.trim() || `git ${args.join(" ")}`,
+    );
+  }
+
+  return result.stdout;
+}
+
+async function runGit(
+  cwd: string,
+  args: string[],
+): Promise<{ code: number; stdout: string; stderr: string }> {
   return await new Promise((resolvePromise, reject) => {
     execFile("git", args, { cwd }, (error, stdout, stderr) => {
-      if (error != null) {
-        if (allowFailure) {
-          resolvePromise("");
-          return;
-        }
+      const code = error?.code;
+      if (typeof code === "number") {
+        resolvePromise({
+          code,
+          stdout: stdout.trimEnd(),
+          stderr: stderr.trim(),
+        });
+        return;
+      }
 
+      if (error != null) {
         reject(new Error(stderr.trim() || stdout.trim() || error.message));
         return;
       }
 
-      resolvePromise(stdout.trimEnd());
+      resolvePromise({ code: 0, stdout: stdout.trimEnd(), stderr: stderr.trim() });
     });
   });
 }
 
-async function runGitBuffer(
+async function runGitRaw(
   cwd: string,
   args: string[],
-  allowFailure = false,
-): Promise<Buffer> {
+): Promise<{ code: number; stdout: string; stderr: string }> {
   return await new Promise((resolvePromise, reject) => {
-    execFile(
-      "git",
-      args,
-      { cwd, encoding: "buffer", maxBuffer: 16 * 1024 * 1024 },
-      (error, stdout, stderr) => {
-        if (error != null) {
-          if (allowFailure) {
-            resolvePromise(Buffer.alloc(0));
-            return;
-          }
+    execFile("git", args, { cwd }, (error, stdout, stderr) => {
+      const code = error?.code;
+      if (typeof code === "number") {
+        resolvePromise({
+          code,
+          stdout,
+          stderr,
+        });
+        return;
+      }
 
-          const stderrText = coerceGitBufferText(stderr);
-          const stdoutText = coerceGitBufferText(stdout);
+      if (error != null) {
+        reject(new Error(stderr.trim() || stdout.trim() || error.message));
+        return;
+      }
 
-          reject(new Error(stderrText || stdoutText || error.message));
-          return;
-        }
-
-        resolvePromise(stdout instanceof Buffer ? stdout : Buffer.from(stdout));
-      },
-    );
+      resolvePromise({ code: 0, stdout, stderr });
+    });
   });
-}
-
-function coerceGitBufferText(value: Buffer | string): string {
-  if (typeof value === "string") {
-    return value.trim();
-  }
-
-  return Buffer.from(value).toString("utf8").trim();
 }

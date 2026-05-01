@@ -20,9 +20,13 @@ export type {
   ReviewResult,
 } from "./review-result.js";
 export type {
+  ReviewBootstrapState,
+  Comment,
+  ReviewCommentSide,
+} from "./review-thread.js";
+export type {
   ReviewFileDescriptor,
   ReviewFileStatus,
-  ReviewFileVersion,
   ReviewScope,
   ReviewScopeKind,
   ReviewSession,

@@ -1,5 +1,6 @@
 import type { ReviewResult } from "./review-result.js";
 import type { ReviewSession } from "./review-session.js";
+import type { ReviewBootstrapState } from "./review-thread.js";
 
 export type ReviewReturnTargetKind = "stdout" | "pi";
 
@@ -18,6 +19,7 @@ export interface ReviewLaunchRequest {
 export interface ReviewBootstrapPayload {
   request: ReviewLaunchRequest;
   session: ReviewSession;
+  initialState?: ReviewBootstrapState;
 }
 
 export interface ReviewSubmitMessage {

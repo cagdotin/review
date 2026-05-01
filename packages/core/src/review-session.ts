@@ -1,3 +1,5 @@
+import type { FileDiffMetadata } from "@pierre/diffs";
+
 export type ReviewScopeKind = "working-tree" | "commit" | "selection";
 
 export interface ReviewScope {
@@ -14,20 +16,16 @@ export type ReviewFileStatus =
   | "renamed"
   | "untracked";
 
-export interface ReviewFileVersion {
-  path: string;
-  content: string;
-  isBinary: boolean;
-}
-
 export interface ReviewFileDescriptor {
   path: string;
   previousPath?: string;
   status: ReviewFileStatus;
   additions?: number;
   deletions?: number;
-  oldFile?: ReviewFileVersion;
-  newFile?: ReviewFileVersion;
+  patch?: string;
+  fileDiff?: FileDiffMetadata;
+  isBinary?: boolean;
+  binaryMessage?: string;
 }
 
 export interface ReviewSession {
