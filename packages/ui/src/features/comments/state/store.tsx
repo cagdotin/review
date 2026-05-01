@@ -1,12 +1,15 @@
+import { useContext } from "react";
 import { createStore, useStore } from "zustand";
 
 import { Comment } from "@diff/core";
+
 import { CommentStoreContext } from "./provider";
-import { useContext } from "react";
 import { FileSelection } from "./types";
 
 export type CommentStore = {
   comments: Comment[];
+  commentsByFilePath: Record<string, Comment[]>;
+  commentCountsByFilePath: Record<string, number>;
 
   selection: FileSelection | null;
   setSelection: (selection: FileSelection | null) => void;
@@ -17,35 +20,56 @@ export type CommentStore = {
   deleteComment: (id: string) => void;
 };
 
+function indexComments(comments: Comment[]) {
+  const commentsByFilePath: Record<string, Comment[]> = Object.create(null);
+  const commentCountsByFilePath: Record<string, number> = Object.create(null);
+
+  for (const comment of comments) {
+    commentsByFilePath[comment.filePath] ??= [];
+    commentsByFilePath[comment.filePath]!.push(comment);
+    commentCountsByFilePath[comment.filePath] =
+      (commentCountsByFilePath[comment.filePath] ?? 0) + 1;
+  }
+
+  return { commentsByFilePath, commentCountsByFilePath };
+}
+
+function withCommentIndexes(comments: Comment[]) {
+  return {
+    comments,
+    ...indexComments(comments),
+  };
+}
+
 export const createCommentStore = (comments: Comment[] = []) =>
   createStore<CommentStore>((set, get) => ({
-    comments,
+    ...withCommentIndexes(comments),
     selection: null,
     setSelection: (selection) => set(() => ({ selection })),
 
     createComment: (comment) =>
-      set((state) => {
-        return {
-          selection: null,
-          comments: [...state.comments, comment],
-        };
-      }),
+      set((state) => ({
+        ...withCommentIndexes([...state.comments, comment]),
+        selection: null,
+      })),
 
     getComment: (id) => get().comments.find((comment) => comment.id === id),
 
     updateComment: (id, body) =>
-      set((state) => {
-        return {
-          comments: state.comments.map((comment) =>
+      set((state) =>
+        withCommentIndexes(
+          state.comments.map((comment) =>
             comment.id === id ? { ...comment, body } : comment,
           ),
-        };
-      }),
+        ),
+      ),
 
     deleteComment: (id) =>
-      set((state) => ({
-        comments: state.comments.filter((comment) => comment.id !== id),
-      })),
+      set((state) =>
+        withCommentIndexes(
+          state.comments.filter((comment) => comment.id !== id),
+        ),
+      ),
   }));
 
 export type CommentStoreApi = ReturnType<typeof createCommentStore>;
