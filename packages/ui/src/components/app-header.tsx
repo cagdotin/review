@@ -1,7 +1,6 @@
 import { memo } from "react";
 import { LucideX, MessageSquareText, Sidebar } from "lucide-react";
 
-import { useCommentStore } from "../features/comments/state/store";
 import { SettingsDropdown } from "./settings-dropdown";
 import { Button } from "./ui/button";
 
@@ -10,6 +9,7 @@ interface Props {
   fileCount: number;
   hasChanges: boolean;
   commentsPanelOpen: boolean;
+  commentCount: number;
   onToggleFileTree: () => void;
   onToggleCommentsPanel: () => void;
 }
@@ -19,11 +19,10 @@ export const AppHeader = memo(function AppHeader({
   fileCount,
   hasChanges,
   commentsPanelOpen,
+  commentCount,
   onToggleFileTree,
   onToggleCommentsPanel,
 }: Props) {
-  const commentCount = useCommentStore((state) => state.comments.length);
-
   return (
     <div className="flex justify-between border-b p-1">
       <div className="flex items-center gap-1">
