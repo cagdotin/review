@@ -1,9 +1,9 @@
-import { useContext } from "react";
-import { createStore, useStore } from "zustand";
+import { createStore } from "zustand";
 
 import { Comment } from "@diff/core";
 
-import { CommentStoreContext } from "./provider";
+import { createScopedStore } from "@/shared/state/create-scoped-store";
+
 import { FileSelection } from "./types";
 
 export type CommentStore = {
@@ -18,6 +18,10 @@ export type CommentStore = {
   createComment: (comment: Comment) => void;
   updateComment: (id: string, body: string) => void;
   deleteComment: (id: string) => void;
+};
+
+type CommentStoreOptions = {
+  comments?: Comment[];
 };
 
 function indexComments(comments: Comment[]) {
@@ -41,7 +45,7 @@ function withCommentIndexes(comments: Comment[]) {
   };
 }
 
-export const createCommentStore = (comments: Comment[] = []) =>
+export const createCommentStore = ({ comments = [] }: CommentStoreOptions = {}) =>
   createStore<CommentStore>((set, get) => ({
     ...withCommentIndexes(comments),
     selection: null,
@@ -74,18 +78,10 @@ export const createCommentStore = (comments: Comment[] = []) =>
 
 export type CommentStoreApi = ReturnType<typeof createCommentStore>;
 
-const identity = (state: CommentStore) => state;
+const scopedCommentStore = createScopedStore<CommentStore, CommentStoreOptions>({
+  name: "Comment",
+  createStore: createCommentStore,
+});
 
-export function useCommentStore(): CommentStore;
-export function useCommentStore<T>(selector: (state: CommentStore) => T): T;
-export function useCommentStore<T>(selector?: (state: CommentStore) => T) {
-  const store = useContext(CommentStoreContext);
-
-  if (!store) {
-    throw new Error("useCommentStore must be used inside CommentStoreProvider");
-  }
-
-  const fn = selector ?? identity;
-
-  return useStore(store, fn as (state: CommentStore) => T | CommentStore);
-}
+export const CommentProvider = scopedCommentStore.StoreProvider;
+export const useCommentStore = scopedCommentStore.useStore;
